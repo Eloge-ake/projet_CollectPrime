@@ -1,151 +1,95 @@
-
-<<<<<<< Updated upstream
+"""Création, consultation, recherche, filtrage et tri des incidents."""
 from datetime import datetime
 
-CATEGORIES_AUTORISEES = (
-    "Matériel",
-    "Logiciel",
-    "Réseau",
-    "Autre"
-)
-
-PRIORITES_AUTORISEES = (
-    "Faible",
-    "Normale",
-    "Urgente"
-)
-
-STATUTS_AUTORISES = (
-    "Nouveau",
-    "En cours",
-    "Résolu"
-)
-
-ORDRE_PRIORITES = {
-    "Urgente": 0,
-    "Normale": 1,
-    "Faible": 2
-}
+CATEGORIES = ("Matériel", "Logiciel", "Réseau", "Autre")
+PRIORITES = ("Faible", "Normale", "Urgente")
+STATUTS = ("Nouveau", "En cours", "Résolu")
+CHAMPS = ("identifiant", "declarant", "categorie", "description", "priorite", "date_creation", "statut")
+ORDRE_PRIORITE = {"Urgente": 0, "Normale": 1, "Faible": 2}
 
 
-def _verifier_champ(valeur, nom):
-    if not isinstance(valeur, str) or not valeur.strip():
-        raise ValueError(f"Le champ {nom} est obligatoire.")
+def valider_incident(incident):
+    if not isinstance(incident, dict):
+        raise ValueError("Un incident doit être un dictionnaire.")
+    resultat = {}
+    for champ in CHAMPS:
+        valeur = incident.get(champ)
+        if valeur is None or not str(valeur).strip():
+            raise ValueError(f"Le champ {champ} est obligatoire.")
+        resultat[champ] = str(valeur).strip()
+    resultat["identifiant"] = resultat["identifiant"].upper()
+    if resultat["categorie"] not in CATEGORIES:
+        raise ValueError(f"Catégorie invalide. Choix : {', '.join(CATEGORIES)}.")
+    if resultat["priorite"] not in PRIORITES:
+        raise ValueError(f"Priorité invalide. Choix : {', '.join(PRIORITES)}.")
+    if resultat["statut"] not in STATUTS:
+        raise ValueError(f"Statut invalide. Choix : {', '.join(STATUTS)}.")
+    try:
+        datetime.strptime(resultat["date_creation"], "%Y-%m-%d %H:%M")
+    except ValueError as exc:
+        raise ValueError("La date doit respecter le format AAAA-MM-JJ HH:MM.") from exc
+    return resultat
 
-    return valeur.strip()
+
+def rechercher_incident(liste_incidents, identifiant):
+    code = str(identifiant).strip().upper()
+    return next((i for i in liste_incidents if i["identifiant"].upper() == code), None)
 
 
-def _generer_identifiant(incidents):
-    numeros = []
+def ajouter_incident(liste_incidents, incident, historique=None):
+    nouveau = valider_incident(incident)
+    if rechercher_incident(liste_incidents, nouveau["identifiant"]):
+        raise ValueError(f"L'identifiant {nouveau['identifiant']} existe déjà.")
+    liste_incidents.append(nouveau)
+    if historique is not None:
+        from .historique import enregistrer_operation
+        enregistrer_operation(historique, nouveau["identifiant"], "Incident créé")
+    return nouveau
 
-    for incident in incidents:
-        identifiant = incident.get("identifiant", "")
 
-        if isinstance(identifiant, str) and identifiant.startswith("INC"):
-            suffixe = identifiant[3:]
-
-            if suffixe.isdigit():
-                numeros.append(int(suffixe))
-
-    prochain = max(numeros, default=0) + 1
-
-    identifiants_existants = {
-        incident.get("identifiant") for incident in incidents
+def creer_incident(identifiant, declarant, categorie, description, priorite,
+                   date_creation=None, statut="Nouveau", liste_incidents=None, historique=None):
+    donnees = {
+        "identifiant": identifiant, "declarant": declarant, "categorie": categorie,
+        "description": description, "priorite": priorite,
+        "date_creation": date_creation or datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "statut": statut,
     }
-
-    identifiant = f"INC{prochain:03d}"
-
-    while identifiant in identifiants_existants:
-        prochain += 1
-        identifiant = f"INC{prochain:03d}"
-
-    return identifiant
+    return ajouter_incident(liste_incidents, donnees, historique) if liste_incidents is not None else valider_incident(donnees)
 
 
-def creer_incident(incidents, declarant, categorie, description, priorite):
-    declarant = _verifier_champ(declarant, "déclarant")
-    categorie = _verifier_champ(categorie, "catégorie")
-    description = _verifier_champ(description, "description")
-    priorite = _verifier_champ(priorite, "priorité")
-
-    if categorie not in CATEGORIES_AUTORISEES:
-        raise ValueError("Catégorie non autorisée.")
-
-    if priorite not in PRIORITES_AUTORISEES:
-        raise ValueError("Priorité non autorisée.")
-
-    nouvel_incident = {
-        "identifiant": _generer_identifiant(incidents),
-        "declarant": declarant,
-        "categorie": categorie,
-        "description": description,
-        "priorite": priorite,
-        "date_creation": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "statut": "Nouveau"
-    }
-
-    incidents.append(nouvel_incident)
-
-    return nouvel_incident
+def consulter_incident(liste_incidents, identifiant):
+    return rechercher_incident(liste_incidents, identifiant)
 
 
-def afficher_incidents(incidents):
-    return list(incidents)
+def rechercher_incidents(liste_incidents, terme):
+    terme = str(terme).strip().casefold()
+    champs = ("identifiant", "declarant", "categorie", "description")
+    return [i for i in liste_incidents if any(terme in str(i[c]).casefold() for c in champs)]
 
 
-def consulter_incident(incidents, identifiant):
-    identifiant = _verifier_champ(identifiant, "identifiant")
-
-    for incident in incidents:
-        if incident["identifiant"] == identifiant:
-            return incident
-
-    return None
+def filtrer_par_statut(liste_incidents, statut):
+    if statut not in STATUTS:
+        raise ValueError(f"Statut invalide. Choix : {', '.join(STATUTS)}.")
+    return [i for i in liste_incidents if i["statut"] == statut]
 
 
-def rechercher_incidents(incidents, terme):
-    terme = _verifier_champ(terme, "terme de recherche").casefold()
-
-    champs = (
-        "identifiant",
-        "declarant",
-        "categorie",
-        "description"
-    )
-
-    resultats = []
-
-    for incident in incidents:
-        for champ in champs:
-            valeur = str(incident.get(champ, ""))
-
-            if terme in valeur.casefold():
-                resultats.append(incident)
-                break
-
-    return resultats
+def trier_par_priorite(liste_incidents):
+    return sorted(liste_incidents, key=lambda i: ORDRE_PRIORITE[i["priorite"]])
 
 
-def filtrer_par_statut(incidents, statut):
-    statut = _verifier_champ(statut, "statut")
-
-    if statut not in STATUTS_AUTORISES:
-        raise ValueError("Statut non autorisé.")
-
-    return [
-        incident
-        for incident in incidents
-        if incident["statut"] == statut
-    ]
-
-
-def trier_par_priorite(incidents):
-    return sorted(
-        incidents,
-        key=lambda incident: ORDRE_PRIORITES.get(
-            incident["priorite"],
-            len(ORDRE_PRIORITES)
-        )
-    )
-=======
->>>>>>> Stashed changes
+def modifier_statut(liste_incidents, identifiant, nouveau_statut, historique=None):
+    if nouveau_statut not in STATUTS:
+        raise ValueError(f"Statut invalide. Choix : {', '.join(STATUTS)}.")
+    incident = consulter_incident(liste_incidents, identifiant)
+    if incident is None:
+        raise ValueError(f"Incident {identifiant} introuvable.")
+    ancien = incident["statut"]
+    if ancien == "Résolu" and nouveau_statut != "Résolu":
+        raise ValueError("Un incident résolu ne peut pas être réactivé.")
+    if ancien != nouveau_statut:
+        incident["statut"] = nouveau_statut
+        if historique is not None:
+            from .historique import enregistrer_operation
+            enregistrer_operation(historique, incident["identifiant"], f"Statut modifié : {ancien} -> {nouveau_statut}")
+    return incident

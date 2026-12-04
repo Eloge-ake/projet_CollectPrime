@@ -1,3 +1,4 @@
+# projet_CollectPrime
 # HELP DESK - Gestion des incidents informatiques
 
 Application en ligne de commande, écrite en **Python 3**, qui permet à un service informatique d'enregistrer, d'organiser, de suivre et de résoudre les incidents signalés par les collaborateurs.
@@ -58,6 +59,8 @@ Lancer l'application :
 python -m src.main
 ```
 
+Sous Windows, si `python` n'est pas reconnu : `py -m src.main`.
+
 La commande se lance **depuis la racine du projet** (le dossier `projet_CollectPrime`), pas depuis le dossier `src`.
 
 Au démarrage, les incidents du fichier `src/donnees_initiales.py` sont chargés (3 incidents d'exemple). Un menu numéroté permet ensuite d'accéder aux fonctionnalités ; saisir le numéro voulu puis suivre les questions affichées. `0` quitte l'application.
@@ -93,27 +96,27 @@ Au démarrage, les incidents du fichier `src/donnees_initiales.py` sont chargés
 
 ## Organisation du projet
 
-```
+```text
 projet_CollectPrime/
-├── docs/
-│   ├── cahier_des_charges.md
-│   └── choix_techniques.md
+├── README.md
+├── requirements.txt
 ├── src/
 │   ├── __init__.py
-│   ├── donnees_initiales.py
-│   ├── historique.py
-│   ├── incidents.py
 │   ├── main.py
+│   ├── incidents.py
+│   ├── traitement.py
+│   ├── historique.py
 │   ├── statistiques.py
-│   └── traitement.py
+│   └── donnees_initiales.py
 ├── tests/
 │   ├── __init__.py
-│   ├── test_historique.py
 │   ├── test_incidents.py
-│   ├── test_statistiques.py
-│   └── test_traitement.py
-├── README.md
-└── requirements.txt
+│   ├── test_traitement.py
+│   ├── test_historique.py
+│   └── test_statistiques.py
+└── docs/
+    ├── cahier_des_charges.md
+    └── choix_techniques.md
 ```
 
 | Fichier | Rôle |
@@ -132,9 +135,9 @@ projet_CollectPrime/
 Depuis la racine du projet :
 
 ```bash
-pytest          # lancer tous les tests
-pytest -v       # afficher le détail de chaque test
-pytest -k statut  # lancer les tests dont le nom contient « statut »
+pytest           # lancer tous les tests
+pytest -v        # afficher le détail de chaque test
+pytest -k statut # lancer les tests dont le nom contient « statut »
 ```
 
 Le rapport de tests (cas testés, résultats obtenus, anomalies identifiées) est joint au dépôt.

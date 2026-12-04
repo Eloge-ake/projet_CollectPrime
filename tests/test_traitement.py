@@ -1,129 +1,48 @@
-from collections import deque
-
-# File d'attente des incidents
-file_attente = deque()
-
-# Liste des incidents en cours de traitement
-incidents_en_cours = []
-
-# Liste de tous les incidents connus
-tous_les_incidents = []
+import pytest
+from src.traitement import FileAttenteIncidents, prendre_en_charge_prochain, resoudre_incident
 
 
-# Initialiser le module avec les incidents existants
-def initialiser_traitement(incidents):
-    file_attente.clear()
-    incidents_en_cours.clear()
-    tous_les_incidents.clear()
-
-    for incident in incidents:
-        tous_les_incidents.append(incident)
-
-        if incident["statut"] == "Nouveau":
-            file_attente.append(incident)
-
-        elif incident["statut"] == "En cours":
-            incidents_en_cours.append(incident)
+def incident(code, statut="Nouveau"):
+    return {"identifiant": code, "declarant": "A", "categorie": "Autre",
+            "description": "Test", "priorite": "Normale",
+            "date_creation": "2026-12-03 10:00", "statut": statut}
 
 
-# Ajouter un incident dans la file d'attente
-def ajouter_incident(incident):
-
-    if incident["statut"] != "Nouveau":
-        raise ValueError("Seuls les nouveaux incidents peuvent être ajoutés.")
-
-    if any(
-        i["identifiant"] == incident["identifiant"]
-        for i in tous_les_incidents
-    ):
-        raise ValueError("Cet incident existe déjà.")
-
-    tous_les_incidents.append(incident)
-    file_attente.append(incident)
-
-    return incident
+def test_fifo_premier_arrive_premier_servi():
+    file = FileAttenteIncidents()
+    file.ajouter("INC001"); file.ajouter("INC002")
+    assert file.retirer_prochain() == "INC001"
+    assert file.retirer_prochain() == "INC002"
 
 
-# Afficher la file d'attente
-def afficher_file():
-    return list(file_attente)
+def test_file_vide_ne_provoque_pas_erreur():
+    file = FileAttenteIncidents()
+    assert file.retirer_prochain() is None
+    assert file.est_vide()
 
 
-# Prendre en charge le prochain incident
-def prendre_en_charge():
-
-    if not file_attente:
-        return None
-
-    incident = file_attente.popleft()
-
-    incident["statut"] = "En cours"
-
-    incidents_en_cours.append(incident)
-
-    return incident
+def test_initialisation_file_seulement_incidents_nouveaux():
+    file = FileAttenteIncidents([incident("INC1"), incident("INC2", "En cours")])
+    assert file.consulter() == ["INC1"]
 
 
-# Modifier le statut d'un incident
-def modifier_statut(identifiant, nouveau_statut):
-
-    statuts_autorises = (
-        "Nouveau",
-        "En cours",
-        "Résolu"
-    )
-
-    if nouveau_statut not in statuts_autorises:
-        raise ValueError("Statut non autorisé.")
-
-    for incident in tous_les_incidents:
-
-        if incident["identifiant"] == identifiant:
-
-            ancien_statut = incident["statut"]
-
-            if ancien_statut == "Résolu":
-                raise ValueError(
-                    "Un incident résolu ne peut plus être modifié."
-                )
-
-            if ancien_statut == "Nouveau":
-                file_attente.remove(incident)
-
-            if ancien_statut == "En cours":
-                incidents_en_cours.remove(incident)
-
-            incident["statut"] = nouveau_statut
-
-            if nouveau_statut == "Nouveau":
-                file_attente.append(incident)
-
-            elif nouveau_statut == "En cours":
-                incidents_en_cours.append(incident)
-
-            return incident
-
-    raise ValueError("Incident introuvable.")
+def test_prise_en_charge_statut_et_historique():
+    registre, journal = [incident("INC001"), incident("INC002")], []
+    pris = prendre_en_charge_prochain(registre, FileAttenteIncidents(registre), journal)
+    assert pris["identifiant"] == "INC001"
+    assert pris["statut"] == "En cours"
+    assert journal[0]["operation"] == "Incident pris en charge"
 
 
-# Résoudre un incident
-def resoudre_incident(identifiant):
-
-    for incident in incidents_en_cours:
-
-        if incident["identifiant"] == identifiant:
-
-            incident["statut"] = "Résolu"
-
-            incidents_en_cours.remove(incident)
-
-            return incident
-
-    raise ValueError(
-        "Incident introuvable ou non pris en charge."
-    )
+def test_resolution_incident():
+    registre, journal = [incident("INC1", "En cours")], []
+    assert resoudre_incident(registre, "INC1", journal)["statut"] == "Résolu"
+    assert journal
 
 
-# Afficher les incidents en cours
-def afficher_incidents_en_cours():
-    return list(incidents_en_cours)
+def test_refus_double_resolution_et_incident_absent():
+    registre = [incident("INC1", "Résolu")]
+    with pytest.raises(ValueError, match="déjà résolu"):
+        resoudre_incident(registre, "INC1")
+    with pytest.raises(ValueError, match="introuvable"):
+        resoudre_incident([], "INC999")

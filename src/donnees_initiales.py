@@ -1,3 +1,6 @@
+"""Jeu de données initial fourni pour démarrer HELP DESK."""
+from copy import deepcopy
+
 incidents = [
     {
         "identifiant": "INC001",
@@ -26,8 +29,9 @@ incidents = [
         "date_creation": "2026-12-02 10:20",
         "statut": "Nouveau"
     }
-<<<<<<< Updated upstream
 ]
-=======
-]
->>>>>>> Stashed changes
+
+
+def charger_donnees_initiales():
+    """Retourne une copie pour garder la liste de référence intacte."""
+    return deepcopy(incidents)
