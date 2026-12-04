@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 CATEGORIES_AUTORISEES = (
@@ -46,6 +47,7 @@ def _generer_identifiant(incidents):
                 numeros.append(int(suffixe))
 
     prochain = max(numeros, default=0) + 1
+
     identifiants_existants = {
         incident.get("identifiant") for incident in incidents
     }
