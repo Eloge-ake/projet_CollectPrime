@@ -26,4 +26,8 @@ incidents = [
         "date_creation": "2026-12-02 10:20",
         "statut": "Nouveau"
     }
+<<<<<<< Updated upstream
 ]
+=======
+]
+>>>>>>> Stashed changes

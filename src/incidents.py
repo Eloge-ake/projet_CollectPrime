@@ -1,4 +1,5 @@
 
+<<<<<<< Updated upstream
 from datetime import datetime
 
 CATEGORIES_AUTORISEES = (
@@ -146,3 +147,5 @@ def trier_par_priorite(incidents):
             len(ORDRE_PRIORITES)
         )
     )
+=======
+>>>>>>> Stashed changes

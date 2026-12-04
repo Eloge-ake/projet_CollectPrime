@@ -1,43 +1,30 @@
+"""Enregistrement et consultation de l'historique des opérations."""
 from datetime import datetime
 
-historique = [
-    {
-        "identifiant": "INC001",
-        "operation": "Création",
-        "date": "2026-12-01 08:15"
-    },
-    {
-        "identifiant": "INC001",
-        "operation": "Prise en charge",
-        "date": "2026-12-01 09:00"
+
+def enregistrer_operation(historique, identifiant, operation, date_operation=None):
+    if not str(identifiant).strip() or not str(operation).strip():
+        raise ValueError("L'identifiant et l'opération sont obligatoires.")
+    evenement = {
+        "identifiant": str(identifiant).strip().upper(),
+        "operation": str(operation).strip(),
+        "date_operation": date_operation or datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
-]
+    historique.append(evenement)
+    return evenement
 
 
-def enregistrer_operation(identifiant, operation):
-    date_operation = datetime.now().strftime("%d/%m/%Y %H:%M")
-
-    historique.append({
-        "identifiant": identifiant,
-        "operation": operation,
-        "date": date_operation
-    })
+def obtenir_historique_incident(historique, identifiant):
+    code = str(identifiant).strip().upper()
+    return [e for e in historique if e["identifiant"] == code]
 
 
-def consulter_historique(identifiant):
-    trouve = False
-
-    for operation in historique:
-        if operation["identifiant"] == identifiant:
-            print(operation)
-            trouve = True
-
-    if not trouve:
-        print("Aucun historique trouvé pour cet incident.")
+def obtenir_dernieres_operations(historique, limite=10):
+    if limite < 0:
+        raise ValueError("La limite ne peut pas être négative.")
+    return list(reversed(historique[-limite:])) if limite else []
 
 
-def afficher_dernieres_operations():
-    dernieres = historique[-5:]
-
-    for operation in dernieres:
-        print(operation)
+# Alias simples utilisés dans certains appels/documentations.
+historique_incident = obtenir_historique_incident
+dernieres_operations = obtenir_dernieres_operations
