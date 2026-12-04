@@ -1,52 +1,33 @@
-# HELP DESK - Choix techniques
+# Choix techniques — HELP DESK
 
-## 1. Architecture
+## Langage et lancement
+Le langage retenu est Python 3. L'application fonctionne dans le terminal et se lance depuis la racine du dépôt avec `python -m src.main`.
 
-Structure du dépôt : `docs/`, `src/` (modules de l'application), `tests/` (tests pytest), `README.md`, `requirements.txt`.
+## Architecture modulaire
+- `main.py` : menu, interactions et orchestration.
+- `incidents.py` : validation, création, consultation, recherche, filtre, tri et changement de statut.
+- `traitement.py` : file FIFO, prise en charge et résolution.
+- `historique.py` : journalisation et consultation des opérations.
+- `statistiques.py` : calcul et affichage des indicateurs.
+- `donnees_initiales.py` : incidents fournis pour les essais et la démonstration.
 
-Trois structures de données en mémoire, créées dans `src/main.py` et **passées en paramètres** aux fonctions (pas de variable globale) :
+## Structures de données
+- Liste de dictionnaires pour les incidents : représentation lisible des sept champs et parcours simple.
+- `collections.deque` pour la file FIFO : ajout en fin et retrait en tête.
+- Liste de dictionnaires pour l'historique : conserve l'ordre des opérations.
+- Dictionnaire pour les cinq statistiques : accès explicite à chaque indicateur.
 
-| Structure | Type | Contenu |
-|---|---|---|
-| `incidents` | `dict` | `{identifiant: incident}` |
-| `file_attente` | `collections.deque` | identifiants des incidents en attente |
-| `historique` | `list` | événements `{identifiant, operation, date, details}`, du plus ancien au plus récent |
+## Validation et gestion des erreurs
+Les champs obligatoires, l'unicité de l'identifiant, les valeurs autorisées et le format de date sont contrôlés avant l'ajout. Les erreurs fonctionnelles utilisent `ValueError`, interceptée par le menu afin de poursuivre l'exécution.
 
-Dépendances entre modules (sans cycle) :
+## Tests et performance
+Les tests pytest couvrent les créations valides et invalides, les doublons, la consultation, la recherche, le filtre, le tri, la file FIFO, la file vide, la prise en charge, la résolution, l'historique et les statistiques. Une étude de performance peut mesurer la recherche dans des listes de tailles croissantes avec `timeit`. Un index par identifiant pourrait être ajouté si le volume de données l'exige.
 
-```
-main -> incidents, traitement, historique, statistiques
-traitement -> incidents, historique
-incidents -> historique
-```
+## Limites
+Les données sont conservées en mémoire et disparaissent à la fermeture. Aucune base de données ni interface graphique n'est prévue dans cette première version.
 
-Les valeurs partagées sont définies une seule fois, dans le module qui en est responsable : `CATEGORIES`, `PRIORITES`, `STATUTS` dans `incidents.py` ; `TRANSITIONS` dans `traitement.py` ; `OPERATIONS` et le format de date dans `historique.py`.
+## Situation d'exception 
+on souhaite augmenter le nombre de demande des incidents. le traitement des incidents devient lent proposer une solution efficace sans modifier les fonctionnements
 
-## 2. Choix techniques et justifications
-
-| Besoin | Choix | Justification | Alternative écartée |
-|---|---|---|---|
-| Retrouver un incident par identifiant (RG01, RG06) | `dict` | Accès et test d'existence en O(1) en moyenne ; l'unicité de la clé garantit RG01 | `list` : parcours en O(n) |
-| Traiter dans l'ordre d'arrivée (RG08) | `deque` (`append` / `popleft`) | FIFO, retrait au début en O(1) | `list.pop(0)` : O(n) |
-| Contenu de la file | identifiants, pas des copies | Le statut n'existe qu'à un seul endroit : pas d'incohérence possible | Stocker les incidents : risque de contradiction |
-| Historique | `list` avec `append` | On consulte l'historique, on ne l'annule pas (le cahier ne demande pas d'annulation) | Pile (LIFO) : adaptée à l'annulation seulement |
-| Valeurs autorisées | tuples et constantes nommées | Évite les valeurs écrites en dur (principe DRY) | Valeurs recopiées dans chaque module |
-| Erreurs | `ValueError` avec message explicite | Convention unique, testable avec `pytest.raises` | Messages affichés dans la logique |
-| Tri par priorité | `sorted(..., key=...)` | Tri stable : l'ordre d'arrivée est conservé à priorité égale | Réécrire un tri |
-| Statistiques | un seul parcours des incidents | Les chiffres sont recalculés à partir de l'état réel (RG12) | Compteurs séparés à tenir à jour |
-
-## 3. Conventions
-
-- Clés des incidents sans accent (`identifiant`, `declarant`, `categorie`, `description`, `priorite`, `date_creation`, `statut`).
-- Valeurs exactes avec accents et casse (`Résolu`, `Matériel`) : toujours utiliser les constantes, ne jamais les réécrire à la main.
-- Imports absolus entre modules (`from src.incidents import ...`) ; l'application se lance avec `python -m src.main` depuis la racine.
-- Seul `main.py` affiche et saisit ; les autres modules retournent des résultats ou lèvent des exceptions.
-- Une violation de règle lève `ValueError` ; une file vide retourne `None` (RG09).
-
-## 4. Décisions de conception (le cahier des charges ne les impose pas)
-
-- Identifiant saisi par l'utilisateur.
-- Transitions de statut autorisées : Nouveau vers En cours, En cours vers Résolu (modifiables dans `TRANSITIONS`).
-- « En attente » signifie statut « Nouveau ».
-- Au démarrage, la file contient les incidents « Nouveau » dans l'ordre ; l'historique contient un événement « Création » par incident.
-- La file est FIFO stricte ; la priorité sert au tri et à l'affichage.
+## Solution 
+L'augmentation du nombre d'incidents peut entraîner une baisse des performances de l'application. Pour résoudre ce problème, nous proposons d'utiliser un dictionnaire pour accélérer la recherche des incidents et une file deque pour optimiser leur traitement. Ces optimisations permettent de réduire les temps d'exécution tout en conservant les fonctionnalités et les règles de gestion existantes.
